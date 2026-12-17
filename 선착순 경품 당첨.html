@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>행사 선착순 순번 & 경품 당첨 기록기</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Tone.js for Sound Effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+    <!-- Google Fonts: Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+
+        /* 당첨 모달 애니메이션 */
+        @keyframes popIn {
+            0% { transform: scale(0.7); opacity: 0; }
+            70% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* 숫자 카운터 펄스 */
+        @keyframes numberBounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+        .animate-number {
+            animation: numberBounce 0.3s ease-in-out;
+        }
+
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-md shadow-indigo-200">
+                    <i class="fa-solid fa-ticket text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-black text-slate-900 tracking-tight">행사 선착순 & 경품 당첨 기록</h1>
+                    <p class="text-[11px] text-slate-500 font-medium hidden sm:block">현장 체크인 · 자동 당첨 알림 · 엑셀(CSV) 내보내기</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2">
+                <!-- 효과음 토글 -->
+                <button id="sound-toggle" class="p-2 sm:px-3 sm:py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium flex items-center gap-1.5 transition" title="효과음 켜기/끄기">
+                    <i class="fa-solid fa-volume-high text-indigo-600" id="sound-icon"></i>
+                    <span class="hidden sm:inline">효과음</span>
+                </button>
+                <!-- 설정 버튼 -->
+                <button onclick="openSettingsModal()" class="p-2 sm:px-3 sm:py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-gear text-slate-600"></i>
+                    <span class="hidden sm:inline">당첨 규칙 설정</span>
+                </button>
+                <!-- CSV 다운로드 -->
+                <button onclick="exportToCSV()" class="p-2 sm:px-3.5 sm:py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center gap-1.5 shadow-sm transition">
+                    <i class="fa-solid fa-file-excel"></i>
+                    <span class="hidden sm:inline">엑셀 저장</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- 왼쪽: 현재 순번 & 빠른 입력 패널 (데스크탑 5칸) -->
+        <section class="lg:col-span-5 flex flex-col gap-5">
+            
+            <!-- 현재 상태 대시보드 -->
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 relative overflow-hidden">
+                <div class="flex items-center justify-between mb-4">
+                    <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-100">
+                        <i class="fa-solid fa-gift mr-1"></i> 현재 규칙: <span id="rule-badge-text">20등 단위 당첨</span>
+                    </span>
+                    <span id="next-prize-badge" class="text-xs font-bold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
+                        다음 당첨: 20등
+                    </span>
+                </div>
+
+                <div class="text-center py-4">
+                    <p class="text-sm font-bold text-slate-500 mb-1">현재까지 등록된 순번</p>
+                    <div class="flex items-baseline justify-center gap-1">
+                        <span id="current-count" class="text-6xl sm:text-7xl font-black text-slate-900 tabular-nums tracking-tight">0</span>
+                        <span class="text-2xl font-bold text-slate-400">명</span>
+                    </div>
+                </div>
+
+                <!-- 다음 당첨까지 진행률 바 -->
+                <div class="mt-4">
+                    <div class="flex justify-between text-xs font-bold text-slate-500 mb-1.5">
+                        <span>다음 당첨 진행률</span>
+                        <span id="remaining-text" class="text-indigo-600">20명 남음</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                        <div id="progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- 요약 통계 -->
+                <div class="grid grid-cols-2 gap-3 mt-6 pt-5 border-t border-slate-100">
+                    <div class="bg-slate-50 rounded-2xl p-3 text-center">
+                        <p class="text-xs text-slate-500 font-medium mb-0.5">총 당첨자 수</p>
+                        <p class="text-xl font-black text-amber-600"><span id="winner-count">0</span>명</p>
+                    </div>
+                    <div class="bg-slate-50 rounded-2xl p-3 text-center">
+                        <p class="text-xs text-slate-500 font-medium mb-0.5">경품 미수령</p>
+                        <p class="text-xl font-black text-rose-500"><span id="unclaimed-count">0</span>명</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 체크인 입력 카드 -->
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+                <h2 class="text-base font-black text-slate-800 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-user-plus text-indigo-600"></i>
+                    <span>선착순 학생 체크인</span>
+                </h2>
+
+                <form id="checkin-form" onsubmit="handleCheckin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1.5">학번 또는 이름 (선택 입력)</label>
+                        <div class="relative">
+                            <input type="text" id="student-input" placeholder="예: 10205 김철수 (비워두면 익명 등록)" autocomplete="off"
+                                class="w-full px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-bold text-base focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1.5">※ 입력창을 비운 채로 버튼을 눌러도 빠른 순번 기록이 가능합니다.</p>
+                    </div>
+
+                    <button type="submit" id="checkin-btn" class="w-full py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-black text-lg shadow-lg shadow-indigo-200 transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-check-circle text-xl"></i>
+                        <span>다음 순번(<span id="next-num-label">1</span>등) 등록하기</span>
+                    </button>
+                </form>
+
+                <!-- 빠른 되돌리기 / 초기화 -->
+                <div class="flex items-center justify-between mt-4 pt-4 border-t border-slate-100">
+                    <button onclick="undoLastCheckin()" class="text-xs font-bold text-slate-500 hover:text-slate-800 flex items-center gap-1.5 px-2 py-1 rounded hover:bg-slate-100 transition">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span>방금 등록 취소</span>
+                    </button>
+                    <button onclick="confirmClearAll()" class="text-xs font-bold text-rose-500 hover:text-rose-700 flex items-center gap-1.5 px-2 py-1 rounded hover:bg-rose-50 transition">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>전체 기록 초기화</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 오른쪽: 기록 명단 및 당첨자 필터 (데스크탑 7칸) -->
+        <section class="lg:col-span-7 flex flex-col bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden min-h-[540px]">
+            <!-- 상단 탭 & 검색 -->
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
+                <div class="flex items-center bg-slate-200/70 p-1 rounded-xl w-fit">
+                    <button onclick="setFilter('all')" id="tab-all" class="px-4 py-1.5 rounded-lg text-sm font-bold transition bg-white text-slate-900 shadow-sm">
+                        전체 기록
+                    </button>
+                    <button onclick="setFilter('winners')" id="tab-winners" class="px-4 py-1.5 rounded-lg text-sm font-bold transition text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+                        <i class="fa-solid fa-crown text-amber-500"></i>
+                        <span>당첨자만</span>
+                    </button>
+                </div>
+
+                <div class="relative w-full sm:w-56">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                    <input type="text" id="search-input" oninput="renderList()" placeholder="이름, 학번, 순번 검색..."
+                        class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white border border-slate-300 text-sm focus:outline-none focus:border-indigo-500">
+                </div>
+            </div>
+
+            <!-- 명단 테이블 컨테이너 -->
+            <div class="flex-1 overflow-y-auto p-0">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-slate-50 sticky top-0 z-10 border-b border-slate-200">
+                        <tr>
+                            <th class="py-3 px-4 text-xs font-bold text-slate-500 uppercase w-20 text-center">순번</th>
+                            <th class="py-3 px-4 text-xs font-bold text-slate-500 uppercase">학생 정보</th>
+                            <th class="py-3 px-4 text-xs font-bold text-slate-500 uppercase w-24 hidden sm:table-cell">시간</th>
+                            <th class="py-3 px-4 text-xs font-bold text-slate-500 uppercase w-28 text-center">당첨 여부</th>
+                            <th class="py-3 px-4 text-xs font-bold text-slate-500 uppercase w-16 text-center">관리</th>
+                        </tr>
+                    </thead>
+                    <tbody id="records-tbody" class="divide-y divide-slate-100 text-sm">
+                        <!-- JS로 동적 렌더링 -->
+                    </tbody>
+                </table>
+
+                <!-- 빈 화면 안내 -->
+                <div id="empty-state" class="hidden flex-col items-center justify-center py-20 text-slate-400">
+                    <i class="fa-regular fa-clipboard text-5xl mb-3 text-slate-300"></i>
+                    <p class="font-bold text-slate-500">기록된 순번이 없습니다.</p>
+                    <p class="text-xs mt-1">왼쪽 패널에서 학생 체크인을 시작하세요!</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 경품 당첨 축하 모달 -->
+    <div id="winner-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/75 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl w-full max-w-md p-8 text-center shadow-2xl border-4 border-amber-400 animate-pop-in relative overflow-hidden">
+            <div class="w-20 h-20 rounded-full bg-amber-100 text-amber-500 flex items-center justify-center mx-auto mb-4 shadow-inner">
+                <i class="fa-solid fa-gift text-4xl animate-bounce"></i>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-amber-500 text-white text-xs font-black tracking-wider">CONGRATULATIONS!</span>
+            <h2 class="text-3xl font-black text-slate-900 mt-3 mb-1">
+                <span id="modal-winner-rank" class="text-amber-500">20</span>등 당첨!
+            </h2>
+            <p id="modal-winner-name" class="text-xl font-bold text-indigo-600 mb-6">학생 이름</p>
+            
+            <p class="text-sm text-slate-500 mb-6">경품 당첨 순번입니다! 선물을 증정하고 아래 버튼을 눌러주세요.</p>
+
+            <div class="flex flex-col gap-2.5">
+                <button onclick="markModalWinnerClaimed()" class="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-base shadow-lg shadow-amber-200 transition">
+                    <i class="fa-solid fa-check mr-1"></i> 경품 증정 완료 처리
+                </button>
+                <button onclick="closeWinnerModal()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm transition">
+                    나중에 증정 (닫기)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 당첨 규칙 설정 모달 -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-xl">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                <h3 class="font-black text-lg text-slate-900"><i class="fa-solid fa-gear text-indigo-600 mr-2"></i>당첨 규칙 설정</h3>
+                <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center hover:bg-slate-200">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1.5">당첨 순번 간격 (배수)</label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="setting-interval" min="1" max="500" value="20"
+                            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 font-black text-lg text-center focus:outline-none focus:border-indigo-500">
+                        <span class="font-bold text-slate-600 shrink-0">등 마다 당첨</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2">예: 20으로 설정하면 20등, 40등, 60등, 80등... 이 자동 당첨됩니다.</p>
+                </div>
+            </div>
+
+            <div class="mt-6 flex gap-2">
+                <button onclick="closeSettingsModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-600 font-bold text-sm hover:bg-slate-200 transition">취소</button>
+                <button onclick="saveSettings()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 transition">저장 및 적용</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 커스텀 확인 모달 -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl w-full max-w-sm p-6 text-center shadow-xl">
+            <i class="fa-solid fa-triangle-exclamation text-rose-500 text-4xl mb-3"></i>
+            <h4 class="text-lg font-black text-slate-900 mb-1" id="confirm-title">확인</h4>
+            <p class="text-sm text-slate-500 mb-6" id="confirm-msg"></p>
+            <div class="flex gap-2">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-600 font-bold text-sm hover:bg-slate-200">취소</button>
+                <button id="confirm-action-btn" class="flex-1 py-2.5 rounded-xl bg-rose-500 text-white font-bold text-sm hover:bg-rose-600">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 토스트 메시지 -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-slate-900 text-white text-sm font-bold shadow-xl pointer-events-none opacity-0 transition-opacity duration-300 flex items-center gap-2">
+        <i class="fa-solid fa-check-circle text-emerald-400"></i>
+        <span id="toast-msg">알림</span>
+    </div>
+
+    <script>
+        /* ==========================================
+         * 1. 상태 관리 및 LocalStorage
+         * ========================================== */
+        const STORAGE_KEY_RECORDS = 'event_checkin_records_v1';
+        const STORAGE_KEY_INTERVAL = 'event_checkin_interval_v1';
+
+        let records = [];
+        let prizeInterval = 20;
+        let currentFilter = 'all';
+        let soundEnabled = true;
+        let lastWinnerId = null;
+
+        // 데이터 불러오기
+        function loadData() {
+            const savedRecords = localStorage.getItem(STORAGE_KEY_RECORDS);
+            const savedInterval = localStorage.getItem(STORAGE_KEY_INTERVAL);
+            
+            if (savedRecords) {
+                try { records = JSON.parse(savedRecords); } catch (e) { records = []; }
+            }
+            if (savedInterval) {
+                prizeInterval = Math.max(1, parseInt(savedInterval) || 20);
+            }
+            updateUI();
+        }
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(records));
+            localStorage.setItem(STORAGE_KEY_INTERVAL, prizeInterval.toString());
+        }
+
+        /* ==========================================
+         * 2. 효과음 (Tone.js)
+         * ========================================== */
+        async function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                await Tone.start();
+                const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -8;
+                const now = Tone.now();
+
+                if (type === 'checkin') {
+                    synth.triggerAttackRelease("C5", "0.08", now);
+                } else if (type === 'winner') {
+                    synth.triggerAttackRelease("C5", "0.12", now);
+                    synth.triggerAttackRelease("E5", "0.12", now + 0.12);
+                    synth.triggerAttackRelease("G5", "0.12", now + 0.24);
+                    synth.triggerAttackRelease("C6", "0.4", now + 0.36);
+                } else if (type === 'undo') {
+                    synth.triggerAttackRelease("G3", "0.1", now);
+                }
+            } catch (e) {}
+        }
+
+        document.getElementById('sound-toggle').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            icon.className = soundEnabled 
+                ? "fa-solid fa-volume-high text-indigo-600" 
+                : "fa-solid fa-volume-xmark text-slate-400";
+            showToast(soundEnabled ? "효과음이 켜졌습니다." : "효과음이 꺼졌습니다.");
+        });
+
+        /* ==========================================
+         * 3. 체크인 및 당첨 판별 로직
+         * ========================================== */
+        function handleCheckin(e) {
+            e.preventDefault();
+            const inputEl = document.getElementById('student-input');
+            const nameVal = inputEl.value.trim();
+
+            const nextRank = records.length + 1;
+            const isWinner = (nextRank % prizeInterval === 0);
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('ko-KR', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            const newRecord = {
+                id: Date.now(),
+                rank: nextRank,
+                name: nameVal || `참가자 #${nextRank}`,
+                time: timeStr,
+                isWinner: isWinner,
+                claimed: false
+            };
+
+            records.unshift(newRecord); // 최신 기록을 맨 위로
+            saveData();
+            updateUI();
+
+            // 입력창 비우고 포커스 유지 (연속 입력 편의성)
+            inputEl.value = '';
+            inputEl.focus();
+
+            // 숫자 애니메이션
+            const countEl = document.getElementById('current-count');
+            countEl.classList.remove('animate-number');
+            void countEl.offsetWidth;
+            countEl.classList.add('animate-number');
+
+            if (isWinner) {
+                playSound('winner');
+                lastWinnerId = newRecord.id;
+                showWinnerModal(newRecord);
+            } else {
+                playSound('checkin');
+                showToast(`${nextRank}등 등록 완료!`);
+            }
+        }
+
+        function undoLastCheckin() {
+            if (records.length === 0) {
+                showToast("취소할 기록이 없습니다.");
+                return;
+            }
+            const removed = records.shift();
+            saveData();
+            updateUI();
+            playSound('undo');
+            showToast(`${removed.rank}등(${removed.name}) 등록이 취소되었습니다.`);
+        }
+
+        function toggleClaimed(id) {
+            const rec = records.find(r => r.id === id);
+            if (!rec) return;
+            rec.claimed = !rec.claimed;
+            saveData();
+            updateUI();
+            showToast(rec.claimed ? `${rec.rank}등 경품 수령 완료 처리됨` : `${rec.rank}등 미수령으로 변경됨`);
+        }
+
+        function deleteRecord(id) {
+            const rec = records.find(r => r.id === id);
+            if (!rec) return;
+            
+            records = records.filter(r => r.id !== id);
+            // 순번 재정렬 (최신 순으로 저장되어 있으므로 뒤집어서 순번 재부여)
+            const chronological = [...records].reverse();
+            chronological.forEach((r, idx) => {
+                r.rank = idx + 1;
+                r.isWinner = (r.rank % prizeInterval === 0);
+            });
+            records = chronological.reverse();
+
+            saveData();
+            updateUI();
+            showToast("기록이 삭제되고 순번이 재정렬되었습니다.");
+        }
+
+        /* ==========================================
+         * 4. UI 업데이트 & 렌더링
+         * ========================================== */
+        function updateUI() {
+            const total = records.length;
+            const winners = records.filter(r => r.isWinner);
+            const unclaimed = winners.filter(r => !r.claimed).length;
+
+            document.getElementById('current-count').textContent = total;
+            document.getElementById('next-num-label').textContent = total + 1;
+            document.getElementById('winner-count').textContent = winners.length;
+            document.getElementById('unclaimed-count').textContent = unclaimed;
+            document.getElementById('rule-badge-text').textContent = `${prizeInterval}등 단위 당첨`;
+
+            // 다음 당첨 계산
+            const nextPrizeRank = (Math.floor(total / prizeInterval) + 1) * prizeInterval;
+            const remaining = nextPrizeRank - total;
+            const progress = ((total % prizeInterval) / prizeInterval) * 100;
+
+            document.getElementById('next-prize-badge').textContent = `다음 당첨: ${nextPrizeRank}등`;
+            document.getElementById('remaining-text').textContent = `${remaining}명 남음`;
+            document.getElementById('progress-bar').style.width = `${progress}%`;
+
+            renderList();
+        }
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            const tabAll = document.getElementById('tab-all');
+            const tabWinners = document.getElementById('tab-winners');
+
+            if (filter === 'all') {
+                tabAll.className = "px-4 py-1.5 rounded-lg text-sm font-bold transition bg-white text-slate-900 shadow-sm";
+                tabWinners.className = "px-4 py-1.5 rounded-lg text-sm font-bold transition text-slate-600 hover:text-slate-900 flex items-center gap-1.5";
+            } else {
+                tabWinners.className = "px-4 py-1.5 rounded-lg text-sm font-bold transition bg-white text-amber-600 shadow-sm flex items-center gap-1.5";
+                tabAll.className = "px-4 py-1.5 rounded-lg text-sm font-bold transition text-slate-600 hover:text-slate-900";
+            }
+            renderList();
+        }
+
+        function renderList() {
+            const tbody = document.getElementById('records-tbody');
+            const emptyState = document.getElementById('empty-state');
+            const searchQuery = document.getElementById('search-input').value.trim().toLowerCase();
+
+            let filtered = records;
+            if (currentFilter === 'winners') {
+                filtered = filtered.filter(r => r.isWinner);
+            }
+            if (searchQuery) {
+                filtered = filtered.filter(r => 
+                    r.name.toLowerCase().includes(searchQuery) || 
+                    r.rank.toString().includes(searchQuery)
+                );
+            }
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+
+            tbody.innerHTML = filtered.map(r => {
+                const rowBg = r.isWinner ? 'bg-amber-50/70 hover:bg-amber-50' : 'hover:bg-slate-50';
+                const rankBadge = r.isWinner 
+                    ? `<span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-amber-500 text-white font-black text-sm shadow-sm">${r.rank}</span>`
+                    : `<span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-bold text-sm">${r.rank}</span>`;
+                
+                const statusBadge = r.isWinner 
+                    ? (r.claimed 
+                        ? `<button onclick="toggleClaimed(${r.id})" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold border border-emerald-200 hover:bg-emerald-200 transition"><i class="fa-solid fa-check mr-1"></i>수령완료</button>`
+                        : `<button onclick="toggleClaimed(${r.id})" class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200 hover:bg-rose-200 transition animate-pulse">미수령</button>`)
+                    : `<span class="text-xs text-slate-400 font-medium">-</span>`;
+
+                return `
+                    <tr class="${rowBg} transition-colors">
+                        <td class="py-3 px-4 text-center">${rankBadge}</td>
+                        <td class="py-3 px-4">
+                            <div class="font-bold text-slate-900 flex items-center gap-1.5">
+                                ${r.isWinner ? '<i class="fa-solid fa-crown text-amber-500 text-xs"></i>' : ''}
+                                <span>${escapeHtml(r.name)}</span>
+                            </div>
+                        </td>
+                        <td class="py-3 px-4 text-xs text-slate-500 hidden sm:table-cell tabular-nums">${r.time}</td>
+                        <td class="py-3 px-4 text-center">${statusBadge}</td>
+                        <td class="py-3 px-4 text-center">
+                            <button onclick="deleteRecord(${r.id})" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition" title="삭제">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        /* ==========================================
+         * 5. 모달 & 설정 & 엑셀(CSV) 내보내기
+         * ========================================== */
+        function showWinnerModal(record) {
+            document.getElementById('modal-winner-rank').textContent = record.rank;
+            document.getElementById('modal-winner-name').textContent = record.name;
+            const modal = document.getElementById('winner-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeWinnerModal() {
+            document.getElementById('winner-modal').classList.add('hidden');
+            document.getElementById('winner-modal').classList.remove('flex');
+            document.getElementById('student-input').focus();
+        }
+
+        function markModalWinnerClaimed() {
+            if (lastWinnerId) {
+                const rec = records.find(r => r.id === lastWinnerId);
+                if (rec) rec.claimed = true;
+                saveData();
+                updateUI();
+            }
+            closeWinnerModal();
+            showToast("경품 증정 완료 처리되었습니다!");
+        }
+
+        function openSettingsModal() {
+            document.getElementById('setting-interval').value = prizeInterval;
+            document.getElementById('settings-modal').classList.remove('hidden');
+            document.getElementById('settings-modal').classList.add('flex');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+            document.getElementById('settings-modal').classList.remove('flex');
+        }
+
+        function saveSettings() {
+            const val = parseInt(document.getElementById('setting-interval').value);
+            if (!val || val < 1) {
+                showToast("1 이상의 숫자를 입력해주세요.");
+                return;
+            }
+            prizeInterval = val;
+            // 기존 기록의 당첨 여부 재계산
+            records.forEach(r => {
+                r.isWinner = (r.rank % prizeInterval === 0);
+            });
+            saveData();
+            updateUI();
+            closeSettingsModal();
+            showToast(`당첨 규칙이 ${prizeInterval}등 단위로 변경되었습니다.`);
+        }
+
+        function confirmClearAll() {
+            if (records.length === 0) return;
+            document.getElementById('confirm-title').textContent = "전체 기록 초기화";
+            document.getElementById('confirm-msg').textContent = "모든 순번 및 당첨 기록이 영구 삭제됩니다. 계속할까요?";
+            document.getElementById('confirm-modal').classList.remove('hidden');
+            document.getElementById('confirm-modal').classList.add('flex');
+
+            document.getElementById('confirm-action-btn').onclick = () => {
+                records = [];
+                saveData();
+                updateUI();
+                closeConfirmModal();
+                showToast("모든 기록이 초기화되었습니다.");
+            };
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            document.getElementById('confirm-modal').classList.remove('flex');
+        }
+
+        function exportToCSV() {
+            if (records.length === 0) {
+                showToast("내보낼 기록이 없습니다.");
+                return;
+            }
+            // BOM 추가 (엑셀 한글 깨짐 방지)
+            let csvContent = "\uFEFF순번,학생정보,체크인시간,당첨여부,경품수령여부\n";
+            const sorted = [...records].sort((a, b) => a.rank - b.rank);
+            
+            sorted.forEach(r => {
+                const winnerText = r.isWinner ? "당첨" : "-";
+                const claimedText = r.isWinner ? (r.claimed ? "수령완료" : "미수령") : "-";
+                const safeName = `"${r.name.replace(/"/g, '""')}"`;
+                csvContent += `${r.rank},${safeName},${r.time},${winnerText},${claimedText}\n`;
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            const dateStr = new Date().toISOString().slice(0, 10);
+            link.setAttribute("href", url);
+            link.setAttribute("download", `행사_선착순_기록_${dateStr}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast("엑셀(CSV) 파일이 다운로드되었습니다.");
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2000);
+        }
+
+        // 초기 실행
+        window.onload = function () {
+            loadData();
+            document.getElementById('student-input').focus();
+        };
+    </script>
+</body>
+</html>
