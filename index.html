@@ -240,6 +240,25 @@ button.badge.wait{animation:soft 1.6s infinite}
 .orn .cap{font:700 14px/1.5 var(--serif); margin:11px 4px 0; word-break:keep-all; overflow-wrap:anywhere}
 .orn .meta{display:flex; justify-content:space-between; gap:6px; font-size:11.5px; color:#7b6c5b; margin:6px 4px 0}
 .orn .tag.mine{background:rgba(242,196,109,.95); color:#2b1f10}
+.orn .tags{position:absolute; top:16px; left:16px; display:flex; flex-direction:column; align-items:flex-start; gap:5px; z-index:1}
+.orn .tags .tag{position:static}
+.orn .tag.win{background:linear-gradient(180deg,#f5cd7f,#e2a64a); color:#2b1f10}
+.orn .num{position:absolute; top:16px; right:16px; z-index:1; font:800 13px var(--sans); padding:4px 10px; border-radius:999px; background:rgba(28,24,19,.84); color:#f1e6d2; font-variant-numeric:tabular-nums}
+.orn .num.win{background:linear-gradient(180deg,#f5cd7f,#e2a64a); color:#2b1f10}
+.orn.win{box-shadow:0 0 0 3px #f2c46d, 0 0 28px rgba(242,196,109,.55), 0 14px 30px rgba(0,0,0,.45)}
+.tree-stats{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px}
+@media (max-width:760px){ .tree-stats{justify-content:center} }
+.winners{padding:18px 20px; margin-bottom:22px; border-color:rgba(242,196,109,.35)}
+.winners h3{margin:0 0 12px; font:700 16px var(--serif); display:flex; gap:8px; align-items:center}
+.winners h3 i{color:var(--gold)}
+.win-chips{display:flex; flex-wrap:wrap; gap:10px}
+.win-chip{appearance:none; cursor:pointer; display:flex; align-items:center; gap:10px; padding:8px 14px 8px 8px; border-radius:14px; border:1px solid rgba(242,196,109,.35); background:rgba(242,196,109,.08); color:var(--cream); font:700 13px var(--sans); text-align:left}
+.win-chip:hover{background:rgba(242,196,109,.16)}
+.win-chip .n{display:grid; place-items:center; min-width:42px; height:30px; padding:0 8px; border-radius:10px; background:linear-gradient(180deg,#f5cd7f,#e2a64a); color:#2b1f10; font:700 15px var(--serif)}
+.win-chip .w{display:flex; flex-direction:column; gap:2px}
+.win-chip .w small{font-weight:700; font-size:11.5px}
+.lb-win{display:flex; align-items:center; gap:12px; margin:12px 4px 0; padding:12px 14px; border-radius:14px; background:linear-gradient(120deg, rgba(242,196,109,.2), rgba(242,196,109,.05)); border:1px solid rgba(242,196,109,.45); font-weight:700; font-size:14px; line-height:1.5}
+.lb-win i{color:var(--gold); font-size:22px}
 .orn .tag{position:absolute; top:16px; left:16px; font-size:11px; font-weight:800; padding:4px 9px; border-radius:999px; background:rgba(224,139,120,.95); color:#fff}
 .more-wrap{text-align:center; padding:4px 0 40px}
 .gal-empty{padding:60px 20px; text-align:center; color:var(--muted)}
@@ -453,9 +472,15 @@ footer{padding:10px 0 40px; text-align:center; font-size:12px; color:#6f6357}
       </svg>
       <div>
         <h2>“꿈꾸던 학생이 되었나요?”<br><em>드림 트리</em>에 사진을 걸어 주세요</h2>
-        <p>트리 앞 인증샷, 친구들과의 순간, 오너먼트에 쓴 다짐… 무엇이든 좋아요.<br>올린 사진은 이 트리에 실시간으로 걸립니다.</p>
+        <p>트리 앞 인증샷, 새해 소망과 덕담… 무엇이든 좋아요.<br>올린 순서대로 번호가 붙고, <b style="color:var(--gold)" id="photo-rule">20번째</b> 사진마다 상품을 드려요!</p>
+        <div class="tree-stats" id="tree-stats"></div>
       </div>
       <button class="btn gold upload-btn" id="open-upload" onclick="openUpload()"><i class="fa-solid fa-camera"></i>사진 올리기</button>
+    </div>
+
+    <div class="panel winners hidden" id="photo-winners">
+      <h3><i class="fa-solid fa-gift"></i>드림 트리 당첨 사진</h3>
+      <div class="win-chips" id="win-chips"></div>
     </div>
 
     <div class="panel pending hidden" id="pending-panel">
@@ -494,6 +519,12 @@ footer{padding:10px 0 40px; text-align:center; font-size:12px; color:#6f6357}
       <div class="field"><label for="s-interval">당첨 순번 간격</label>
         <div class="num-row"><input id="s-interval" class="input" type="number" min="1" max="1000"><span style="font-weight:700; color:var(--taupe); white-space:nowrap">등마다 당첨</span></div>
         <div class="hint">예: 20 → 20등, 40등, 60등… 이 자동 당첨됩니다. 바꾸면 기존 기록에도 바로 적용돼요.</div>
+      </div>
+      <div class="field"><label for="s-pinterval">드림 트리 사진 당첨 간격</label>
+        <div class="num-row"><input id="s-pinterval" class="input" type="number" min="1" max="1000"><span style="font-weight:700; color:var(--taupe); white-space:nowrap">번째 사진마다 당첨</span></div>
+        <div class="hint">사진은 올린 순서대로 번호가 붙어요. 지워진 사진의 번호는 다시 쓰지 않아요.</div>
+        <button type="button" class="btn" style="margin-top:8px" onclick="confirmRenumber()"><i class="fa-solid fa-arrow-down-1-9"></i>사진 번호 다시 매기기</button>
+        <div class="hint">테스트 사진을 지운 뒤 누르면, 남아 있는 사진을 올린 순서대로 1번부터 다시 매겨요.</div>
       </div>
       <div class="switch"><div><div class="t">공개 화면에서 이름 가리기</div><div class="d">켜면 102** 김*수처럼 표시돼요. 바꾼 뒤 새로 등록하는 기록부터 적용됩니다.</div></div><label class="toggle"><input type="checkbox" id="s-mask"><span></span></label></div>
       <div class="switch"><div><div class="t">사진 올리기 열기</div><div class="d">끄면 학생들이 새 사진을 올릴 수 없어요.</div></div><label class="toggle"><input type="checkbox" id="s-open"><span></span></label></div>
@@ -556,6 +587,7 @@ footer{padding:10px 0 40px; text-align:center; font-size:12px; color:#6f6357}
     <img class="lb-img" id="lb-img" alt="">
     <div class="lb-cap" id="lb-cap"></div>
     <div class="lb-meta" id="lb-author"></div>
+    <div class="lb-win hidden" id="lb-win"><i class="fa-solid fa-gift"></i><span id="lb-win-t"></span></div>
     <div class="lb-actions">
       <a class="btn" id="lb-dl" href="#" target="_blank" rel="noopener"><i class="fa-solid fa-download"></i>사진 저장</a>
       <span id="lb-mine" class="hidden" style="display:flex; gap:8px; flex-wrap:wrap">
@@ -563,6 +595,7 @@ footer{padding:10px 0 40px; text-align:center; font-size:12px; color:#6f6357}
         <button class="btn danger" id="lb-mydel"><i class="fa-solid fa-trash-can"></i>내 사진 삭제</button>
       </span>
       <span id="lb-admin" class="hidden" style="display:flex; gap:8px; flex-wrap:wrap">
+        <button class="btn gold hidden" id="lb-claim"><i class="fa-solid fa-gift"></i><span id="lb-claim-t">상품 증정 완료</span></button>
         <button class="btn pine" id="lb-approve"><i class="fa-solid fa-check"></i>승인</button>
         <button class="btn" id="lb-hide"><i class="fa-solid fa-eye-slash"></i>숨기기</button>
         <button class="btn danger" id="lb-del"><i class="fa-solid fa-trash-can"></i>삭제</button>
@@ -571,7 +604,18 @@ footer{padding:10px 0 40px; text-align:center; font-size:12px; color:#6f6357}
   </div>
 </div>
 
-<div class="cheer" id="cheer"><div class="a">🎁 NEW WINNER</div><div class="b"><span id="ch-rank"></span>등 당첨!</div><div class="c" id="ch-name"></div></div>
+<!-- 사진 당첨 (올린 학생) -->
+<div class="modal" id="m-pwin">
+  <div class="sheet win-sheet">
+    <div class="gift"><i class="fa-solid fa-gift"></i></div>
+    <span class="congr">CONGRATULATIONS</span>
+    <div class="wr"><b id="pw-num">20</b>번째 사진 당첨!</div>
+    <p>드림 트리 <b id="pw-num2">20</b>번째 사진의 주인공이에요!<br>이 화면(내 사진)을 선생님께 보여 주고 상품을 받으세요.</p>
+    <button class="btn gold" style="justify-content:center; padding:14px; font-size:15px; width:100%" onclick="closeModal('m-pwin'); if (lastWinPhotoId) openPhoto(lastWinPhotoId)"><i class="fa-solid fa-image"></i>내 당첨 사진 보기</button>
+  </div>
+</div>
+
+<div class="cheer" id="cheer"><div class="a" id="ch-a">🎁 NEW WINNER</div><div class="b" id="ch-b"></div><div class="c" id="ch-name"></div></div>
 <div id="toast"><i class="fa-solid fa-circle-check"></i><span id="toast-msg"></span></div>
 
 <script>
@@ -636,6 +680,10 @@ const MYKEY = 'party_my_photos';
 let myKeys = (() => { try { return JSON.parse(localStorage.getItem(MYKEY) || '{}') || {}; } catch(e){ return {}; } })();
 const saveKeys = () => { try { localStorage.setItem(MYKEY, JSON.stringify(myKeys)); } catch(e){} };
 const isMine = p => !!(p && myKeys[p.id]);
+const photoIv = () => Math.max(1, state.settings.photo_interval || 20);
+const isPhotoWin = p => !!(p && p.seq) && p.seq % photoIv() === 0;
+const byPhotoSeq = (a, b) => ((b.seq || 0) - (a.seq || 0)) || String(b.created_at).localeCompare(String(a.created_at));
+let uploadingNow = false, lastWinPhotoId = null;
 const newToken = () => (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join('')) + '-' + Date.now().toString(36);
 
 /* =====================================================================
@@ -643,11 +691,12 @@ const newToken = () => (crypto.randomUUID ? crypto.randomUUID() : Array.from(cry
  * ===================================================================== */
 const PAGE = 30;
 const state = {
-  settings: { event_title:'자율교육과정-꿈꾸던 학생이 되었나요?', prize_interval:20, mask_names:false, require_approval:false, photos_open:true },
+  settings: { event_title:'자율교육과정-꿈꾸던 학생이 되었나요?', prize_interval:20, mask_names:false, require_approval:false, photos_open:true, photo_interval:20, photo_counter:0 },
   checkins: [],          // rank 내림차순
   privateNames: {},      // id -> 실제 이름 (관리자만)
   photos: [],            // 최신순
   photoTotal: 0,
+  photoWinners: [],      // 당첨 사진 (번호 기준으로 따로 불러옴)
   isAdmin: false,
   conn: 'connecting'     // live | poll | demo | connecting | error
 };
@@ -672,7 +721,7 @@ function SupabaseStore(url, key){
   }
   async function loadPhotos(reset=true){
     if (reset) photoOffset = 0;
-    const res = await sb.from('photos').select('*',{count:'exact'}).order('created_at',{ascending:false}).range(photoOffset, photoOffset+PAGE-1);
+    const res = await sb.from('photos').select('*',{count:'exact'}).order('seq',{ascending:false, nullsFirst:false}).order('created_at',{ascending:false}).range(photoOffset, photoOffset+PAGE-1);
     const rows = chk(res);
     state.photos = reset ? rows : state.photos.concat(rows.filter(r => !state.photos.some(p => p.id === r.id)));
     photoOffset += rows.length;
@@ -687,8 +736,19 @@ function SupabaseStore(url, key){
     ids.forEach(i => { if (!found.has(i)) delete myKeys[i]; }); saveKeys();          // 선생님이 지운 사진은 열쇠도 정리
     res.data.forEach(r => { if (!state.photos.some(p => p.id === r.id) && !r.approved) state.photos.push(r); });
   }
+  let winKey = '';
+  async function loadWinners(force){
+    const iv = photoIv(), c = state.settings.photo_counter || 0;
+    const key = iv + ':' + Math.floor(c / iv);
+    if (!force && key === winKey) return;
+    winKey = key;
+    const seqs = []; for (let k = iv; k <= c; k += iv) seqs.push(k);
+    if (!seqs.length){ state.photoWinners = []; return; }
+    const res = await sb.from('photos').select('*').in('seq', seqs.slice(-200)).order('seq');
+    if (!res.error) state.photoWinners = res.data;
+  }
   async function refreshAll(){
-    try { await Promise.all([loadSettings(), loadCheckins(), loadPhotos(true)]); await loadMine(); emit('all'); }
+    try { await Promise.all([loadSettings(), loadCheckins(), loadPhotos(true)]); await Promise.all([loadMine(), loadWinners(true)]); emit('all'); }
     catch(e){ console.warn(e); if (state.conn !== 'live') setConn('error'); }
   }
 
@@ -700,7 +760,7 @@ function SupabaseStore(url, key){
     const ch = channel = sb.channel('party-live-' + Date.now())
       .on('postgres_changes', {event:'*', schema:'public', table:'checkins'}, onCheckin)
       .on('postgres_changes', {event:'*', schema:'public', table:'photos'}, onPhoto)
-      .on('postgres_changes', {event:'*', schema:'public', table:'settings'}, p => { if (p.new && p.new.id) { state.settings = p.new; emit('settings'); } })
+      .on('postgres_changes', {event:'*', schema:'public', table:'settings'}, async p => { if (p.new && p.new.id) { state.settings = p.new; await loadWinners(false); emit('settings'); } })
       .subscribe(status => {
         if (ch !== channel) return;            // 이전 채널의 종료 알림은 무시
         if (status === 'SUBSCRIBED'){ stopPolling(); setConn('live'); refreshAll(); }
@@ -730,12 +790,18 @@ function SupabaseStore(url, key){
     if (p.eventType === 'DELETE'){
       const before = state.photos.length;
       state.photos = state.photos.filter(x => x.id !== p.old.id);
+      state.photoWinners = state.photoWinners.filter(x => x.id !== p.old.id);
       if (state.photos.length < before) { state.photoTotal = Math.max(0, state.photoTotal-1); photoOffset = Math.max(0, photoOffset-1); }
     } else {
       const row = p.new, i = state.photos.findIndex(x => x.id === row.id);
       const visible = row.approved || state.isAdmin || isMine(row);
+      const isNew = i < 0;
       if (i >= 0){ if (visible) state.photos[i] = row; else { state.photos.splice(i,1); state.photoTotal--; photoOffset--; } }
-      else if (visible){ state.photos.unshift(row); state.photos.sort((a,b)=> b.created_at.localeCompare(a.created_at)); state.photoTotal++; photoOffset++; }
+      else if (visible){ state.photos.unshift(row); state.photos.sort(byPhotoSeq); state.photoTotal++; photoOffset++; }
+      const w = state.photoWinners.findIndex(x => x.id === row.id);
+      if (w >= 0){ if (visible) state.photoWinners[w] = row; else state.photoWinners.splice(w,1); }
+      else if (visible && isPhotoWin(row)) { state.photoWinners.push(row); state.photoWinners.sort((a,b)=>a.seq-b.seq); }
+      if (p.eventType === 'INSERT' && isNew && visible && isPhotoWin(row) && !uploadingNow && !isMine(row)) photoCheer(row);
     }
     emit('photos');
   }
@@ -783,16 +849,19 @@ function SupabaseStore(url, key){
       const a = await sb.storage.from(BUCKET).upload('photos/'+name, full, opt); if (a.error) throw a.error; onProg(.7);
       const b = await sb.storage.from(BUCKET).upload('thumbs/'+name, thumb, opt); if (b.error) throw b.error; onProg(.9);
       const token = newToken();
-      const id = chk(await sb.rpc('add_photo', { p_path:'photos/'+name, p_thumb:'thumbs/'+name, p_caption: caption || '', p_author: author || '', p_token: token }));
+      const res = chk(await sb.rpc('add_photo', { p_path:'photos/'+name, p_thumb:'thumbs/'+name, p_caption: caption || '', p_author: author || '', p_token: token }));
+      const r0 = Array.isArray(res) ? (res[0] || {}) : { id: res, seq: null };
+      const id = r0.id, seq = r0.seq;
       myKeys[id] = token; saveKeys();
       const approved = !state.settings.require_approval;
-      if (!state.photos.some(p => p.id === id)){
-        state.photos.unshift({ id, path:'photos/'+name, thumb_path:'thumbs/'+name, caption: caption || null, author: author || null, approved, created_at:new Date().toISOString() });
-        if (approved){ state.photoTotal++; photoOffset++; }
-      }
+      const row = { id, seq, claimed:false, path:'photos/'+name, thumb_path:'thumbs/'+name, caption: caption || null, author: author || null, approved, created_at:new Date().toISOString() };
+      const ex = state.photos.findIndex(p => p.id === id);
+      if (ex < 0){ state.photos.unshift(row); state.photos.sort(byPhotoSeq); if (approved){ state.photoTotal++; photoOffset++; } }
+      if (seq && seq > (state.settings.photo_counter || 0)) state.settings.photo_counter = seq;
+      if (isPhotoWin(row) && !state.photoWinners.some(p => p.id === id)) state.photoWinners.push(ex < 0 ? row : state.photos[ex]);
       emit('photos');
       onProg(1);
-      return { approved };
+      return { approved, seq, id };
     },
     async updateMyPhoto(photo, { caption, author, full, thumb }, onProg){
       let np = null, nt = null;
@@ -823,6 +892,12 @@ function SupabaseStore(url, key){
     },
     async loadMore(){ await loadPhotos(false); emit('photos'); },
     async setApproved(photo, v){ chk(await sb.from('photos').update({ approved:v }).eq('id', photo.id)); const p = state.photos.find(x => x.id === photo.id); if (p) p.approved = v; emit('photos'); },
+    async setPhotoClaimed(photo, v){
+      chk(await sb.from('photos').update({ claimed:v }).eq('id', photo.id));
+      [state.photos, state.photoWinners].forEach(list => { const p = list.find(x => x.id === photo.id); if (p) p.claimed = v; });
+      emit('photos');
+    },
+    async renumberPhotos(){ const n = chk(await sb.rpc('renumber_photos')); await refreshAll(); return n; },
     async deletePhoto(photo){
       chk(await sb.from('photos').delete().eq('id', photo.id));
       await sb.storage.from(BUCKET).remove([photo.path, photo.thumb_path]);
@@ -875,9 +950,10 @@ function LocalStore(){
     async uploadPhoto({ full, thumb, caption, author }, onProg){
       onProg(.4); const t = await toDataURL(thumb); onProg(.8);
       const approved = !state.settings.require_approval;
-      const row = { id:nextId(), path:t, thumb_path:t, caption:caption||null, author:author||null, approved, created_at:new Date().toISOString() };
+      const seq = state.settings.photo_counter = (state.settings.photo_counter || 0) + 1;
+      const row = { id:nextId(), seq, claimed:false, path:t, thumb_path:t, caption:caption||null, author:author||null, approved, created_at:new Date().toISOString() };
       blobs[row.id] = URL.createObjectURL(full); myKeys[row.id] = newToken(); saveKeys();
-      state.photos.unshift(row); if (approved || state.isAdmin) state.photoTotal++; save(); emit('photos'); onProg(1); return { approved };
+      state.photos.unshift(row); if (approved || state.isAdmin) state.photoTotal++; save(); emit('photos'); onProg(1); return { approved, seq, id: row.id };
     },
     async updateMyPhoto(photo, { caption, author, full, thumb }, onProg){
       const p = state.photos.find(x => x.id === photo.id); if (!p) throw new Error('사진을 찾을 수 없어요.');
@@ -889,6 +965,8 @@ function LocalStore(){
     async deleteMyPhoto(photo){ state.photos = state.photos.filter(x => x.id !== photo.id); delete myKeys[photo.id]; saveKeys(); save(); load(); emit('photos'); },
     async loadMore(){},
     async setApproved(photo, v){ const p = state.photos.find(x => x.id === photo.id); if (p) p.approved = v; save(); load(); emit('photos'); },
+    async setPhotoClaimed(photo, v){ const p = state.photos.find(x => x.id === photo.id); if (p) p.claimed = v; save(); emit('photos'); },
+    async renumberPhotos(){ [...state.photos].sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))).forEach((p,i)=>p.seq=i+1); state.settings.photo_counter = state.photos.length; state.photos.sort(byPhotoSeq); save(); emit('all'); return state.photos.length; },
     async deletePhoto(photo){ state.photos = state.photos.filter(x => x.id !== photo.id); save(); load(); emit('photos'); },
     url(path){ return path; },
     dlUrl(path){ return path; },
@@ -1011,12 +1089,16 @@ function onArrival(row){
   if (row.id === myLastCheckin || row.id === lastSeenWinner) return;
   if (!isWin(row)) { if (state.isAdmin) chime('checkin'); return; }
   lastSeenWinner = row.id;
-  chime('win');
-  $('ch-rank').textContent = row.rank;
-  $('ch-name').textContent = state.isAdmin ? adminName(row) : publicName(row);
-  $('cheer').classList.add('show'); sparkle(window.innerWidth/2, 120, 36);
-  setTimeout(() => $('cheer').classList.remove('show'), 5200);
+  showCheer('🎁 NEW WINNER', `${row.rank}등 당첨!`, state.isAdmin ? adminName(row) : publicName(row));
 }
+let cheerT;
+function showCheer(a, b, c){
+  chime('win');
+  $('ch-a').textContent = a; $('ch-b').textContent = b; $('ch-name').textContent = c || '';
+  $('cheer').classList.add('show'); sparkle(window.innerWidth/2, 120, 36);
+  clearTimeout(cheerT); cheerT = setTimeout(() => $('cheer').classList.remove('show'), 5200);
+}
+function photoCheer(p){ showCheer('🎄 DREAM TREE', `${p.seq}번째 사진 당첨!`, p.author || p.caption || ''); }
 
 function sparkle(x, y, n=40){
   for (let i=0;i<n;i++){
@@ -1095,17 +1177,24 @@ function ask(title, msg, okLabel='확인'){
 
 function openSettings(){
   const s = state.settings;
-  $('s-title').value = s.event_title || ''; $('s-interval').value = s.prize_interval;
+  $('s-title').value = s.event_title || ''; $('s-interval').value = s.prize_interval; $('s-pinterval').value = s.photo_interval || 20;
   $('s-mask').checked = !!s.mask_names; $('s-open').checked = !!s.photos_open; $('s-approve').checked = !!s.require_approval;
   openModal('m-settings');
 }
 async function saveSettings(){
   const iv = parseInt($('s-interval').value, 10);
   if (!iv || iv < 1 || iv > 1000) return toast('당첨 간격은 1~1000 사이 숫자로 적어 주세요','fa-circle-exclamation');
+  const piv = parseInt($('s-pinterval').value, 10);
+  if (!piv || piv < 1 || piv > 1000) return toast('사진 당첨 간격은 1~1000 사이 숫자로 적어 주세요','fa-circle-exclamation');
   try {
-    await store.saveSettings({ event_title: $('s-title').value.trim() || '행사', prize_interval: iv, mask_names: $('s-mask').checked, photos_open: $('s-open').checked, require_approval: $('s-approve').checked });
+    await store.saveSettings({ event_title: $('s-title').value.trim() || '행사', prize_interval: iv, photo_interval: piv, mask_names: $('s-mask').checked, photos_open: $('s-open').checked, require_approval: $('s-approve').checked });
     closeModal('m-settings'); toast('설정을 저장했어요');
   } catch(e){ toast(errMsg(e),'fa-circle-exclamation'); }
+}
+
+async function confirmRenumber(){
+  if (!(await ask('사진 번호 다시 매기기', '지금 남아 있는 드림 트리 사진을 올린 순서대로 1번부터 다시 번호를 매길까요?\n당첨 번호도 바뀌니, 행사 시작 전에만 써 주세요.', '다시 매기기'))) return;
+  try { const n = await store.renumberPhotos(); closeModal('m-settings'); toast(`사진 ${n}장의 번호를 다시 매겼어요`); } catch(e){ toast(errMsg(e),'fa-circle-exclamation'); }
 }
 
 function exportCSV(){
@@ -1158,14 +1247,37 @@ function showTab(t){
  * ===================================================================== */
 const rot = id => ((Number(String(id).slice(-3)) % 7) - 3) * 0.55;
 function ornHTML(p, small){
-  return `<button class="orn" style="--rot:${rot(p.id)}deg" onclick="openPhoto(${p.id})">
-    ${!p.approved ? '<span class="tag">승인 대기</span>' : (isMine(p) ? '<span class="tag mine">내 사진</span>' : '')}
+  const w = isPhotoWin(p);
+  const tags = [w ? `<span class="tag win"><i class="fa-solid fa-gift"></i> ${p.claimed ? '상품 수령' : '당첨!'}</span>` : '', !p.approved ? '<span class="tag">승인 대기</span>' : '', isMine(p) ? '<span class="tag mine">내 사진</span>' : ''].join('');
+  return `<button class="orn ${w ? 'win' : ''}" style="--rot:${rot(p.id)}deg" onclick="openPhoto(${p.id})" aria-label="${p.seq ? p.seq + '번째 사진' : '드림 트리 사진'}${w ? ', 당첨' : ''}">
+    ${tags ? `<span class="tags">${tags}</span>` : ''}
+    ${p.seq ? `<span class="num ${w ? 'win' : ''}">${p.seq}번째</span>` : ''}
     <img loading="lazy" src="${esc(store.url(p.thumb_path))}" alt="${esc(p.caption || '드림 트리 사진')}">
     ${p.caption && !small ? `<div class="cap">${esc(p.caption)}</div>` : ''}
     ${!small ? `<div class="meta"><span>${esc(p.author || '')}</span><span>${fmtWhen(p.created_at)}</span></div>` : ''}
   </button>`;
 }
+function renderTreeStats(){
+  const iv = photoIv();
+  const c = Math.max(state.settings.photo_counter || 0, ...state.photos.map(p => p.seq || 0));
+  const next = (Math.floor(c / iv) + 1) * iv;
+  $('photo-rule').textContent = `${iv}번째`;
+  $('tree-stats').innerHTML =
+    `<span class="pill"><i class="fa-solid fa-images" style="color:var(--gold)"></i>현재 <b style="color:var(--gold)">${c}</b>번째 사진까지</span>` +
+    `<span class="pill gold"><i class="fa-solid fa-gift"></i>다음 당첨: ${next}번째 사진 · ${next - c}장 남음</span>`;
+}
+function renderWinners(){
+  const map = new Map();
+  [...state.photoWinners, ...state.photos].forEach(p => { if (isPhotoWin(p) && (p.approved || state.isAdmin || isMine(p))) map.set(p.id, p); });
+  const list = [...map.values()].sort((a,b) => a.seq - b.seq);
+  $('photo-winners').classList.toggle('hidden', !list.length);
+  $('win-chips').innerHTML = list.map(p => `<button class="win-chip" onclick="openPhoto(${p.id})">
+    <span class="n">${p.seq}</span>
+    <span class="w"><span>${esc(p.author || '이름 없음')}${isMine(p) ? ' · 내 사진' : ''}</span>
+    <small style="color:${p.claimed ? 'var(--sage)' : 'var(--rose)'}">${p.claimed ? '상품 수령 완료' : '상품 미수령'}</small></span></button>`).join('');
+}
 function renderGallery(){
+  renderTreeStats(); renderWinners();
   const approved = state.photos.filter(p => p.approved);
   const pending = state.photos.filter(p => !p.approved && (state.isAdmin || isMine(p)));
   $('pending-title').textContent = state.isAdmin ? '승인 대기 중인 사진' : '선생님 확인을 기다리는 내 사진';
@@ -1181,13 +1293,18 @@ async function loadMore(){ $('more-btn').disabled = true; try { await store.load
 
 let lbPhoto = null;
 function openPhoto(id){
-  const p = state.photos.find(x => x.id === id); if (!p) return; lbPhoto = p;
+  const p = state.photos.find(x => x.id === id) || state.photoWinners.find(x => x.id === id); if (!p) return; lbPhoto = p;
   $('lb-img').src = store.fullUrl ? store.fullUrl(p) : store.url(p.path);
   $('lb-img').alt = p.caption || '드림 트리 사진';
   $('lb-cap').textContent = p.caption || '';
   $('lb-cap').style.display = p.caption ? '' : 'none';
   $('lb-author').textContent = p.author ? `— ${p.author}` : '';
-  $('lb-when').textContent = fmtWhen(p.created_at);
+  $('lb-when').textContent = (p.seq ? `${p.seq}번째 사진 · ` : '') + fmtWhen(p.created_at);
+  const w = isPhotoWin(p);
+  $('lb-win').classList.toggle('hidden', !w);
+  if (w) $('lb-win-t').textContent = `${p.seq}번째 사진 당첨! ` + (p.claimed ? '상품 수령 완료' : (isMine(p) ? '이 화면을 선생님께 보여 주고 상품을 받으세요.' : '상품 미수령'));
+  $('lb-claim').classList.toggle('hidden', !w);
+  $('lb-claim-t').textContent = p.claimed ? '미수령으로 되돌리기' : '상품 증정 완료';
   $('lb-dl').href = store.dlUrl(p.path);
   if (store.mode === 'demo') $('lb-dl').setAttribute('download', 'dream-tree.jpg'); else $('lb-dl').removeAttribute('download');
   $('lb-admin').classList.toggle('hidden', !state.isAdmin);
@@ -1197,6 +1314,9 @@ function openPhoto(id){
   $('lb-hide').classList.toggle('hidden', !p.approved);
   openModal('m-lb');
 }
+$('lb-claim').onclick = async () => {
+  try { const v = !lbPhoto.claimed; await store.setPhotoClaimed(lbPhoto, v); closeModal('m-lb'); toast(v ? `${lbPhoto.seq}번째 사진 상품 증정 완료로 표시했어요 🎁` : '미수령으로 되돌렸어요'); } catch(e){ toast(errMsg(e),'fa-circle-exclamation'); }
+};
 $('lb-approve').onclick = async () => { try { await store.setApproved(lbPhoto, true); closeModal('m-lb'); toast('트리에 걸었어요 🎄'); } catch(e){ toast(errMsg(e),'fa-circle-exclamation'); } };
 $('lb-hide').onclick = async () => { try { await store.setApproved(lbPhoto, false); closeModal('m-lb'); toast('사진을 숨겼어요 (승인 대기로 이동)'); } catch(e){ toast(errMsg(e),'fa-circle-exclamation'); } };
 $('lb-edit').onclick = () => { closeModal('m-lb'); openEdit(lbPhoto); };
@@ -1266,12 +1386,19 @@ async function doUpload(){
   try {
     const img = await loadImage(pickedFile);
     const full = await resize(img, 1600, 0.86), thumb = await resize(img, 640, 0.8);
+    uploadingNow = true;
     const r = await store.uploadPhoto({ full, thumb, caption: $('u-cap').value.trim().slice(0,80), author: $('u-author').value.trim().slice(0,20) }, prog);
     lastUpload = Date.now(); localStorage.setItem('party_author', $('u-author').value.trim());
     closeModal('m-upload');
-    if (r.approved){ toast('드림 트리에 사진을 걸었어요 🎄'); sparkle(window.innerWidth/2, 200, 30); }
-    else toast('사진을 보냈어요! 선생님 확인 후 트리에 걸려요','fa-hourglass-half');
+    const no = r.seq ? `${r.seq}번째 ` : '';
+    if (r.seq && isPhotoWin({ seq: r.seq })){
+      lastWinPhotoId = r.id; $('pw-num').textContent = r.seq; $('pw-num2').textContent = r.seq;
+      openModal('m-pwin'); chime('win'); sparkle(window.innerWidth/2, window.innerHeight/2 - 120, 60);
+    }
+    else if (r.approved){ toast(`드림 트리에 ${no}사진을 걸었어요 🎄`); sparkle(window.innerWidth/2, 200, 30); }
+    else toast(`${no}사진을 보냈어요! 선생님 확인 후 트리에 걸려요`,'fa-hourglass-half');
   } catch(e){ $('up-err').textContent = errMsg(e); $('up-btn').disabled = false; }
+  finally { setTimeout(() => { uploadingNow = false; }, 3000); }
 }
 async function doEdit(){
   $('up-btn').disabled = true; $('up-err').textContent = '';
