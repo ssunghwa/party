@@ -472,7 +472,7 @@ footer{padding:10px 0 40px; text-align:center; font-size:12px; color:#6f6357}
       </svg>
       <div>
         <h2>“꿈꾸던 학생이 되었나요?”<br><em>드림 트리</em>에 사진을 걸어 주세요</h2>
-        <p>트리 앞 인증샷, 새해 소망과 덕담… 무엇이든 좋아요.<br>올린 순서대로 번호가 붙고, <b style="color:var(--gold)" id="photo-rule">20번째</b> 사진마다 상품을 드려요!</p>
+        <p>트리 앞 인증샷, 새해 소망과 덕담… 무엇이든 좋아요.<br><span id="hero-rule">사진을 올리다 보면 <b style="color:var(--gold)">깜짝 당첨!</b> 당첨되면 화면에 바로 알려 드려요.</span></p>
         <div class="tree-stats" id="tree-stats"></div>
       </div>
       <button class="btn gold upload-btn" id="open-upload" onclick="openUpload()"><i class="fa-solid fa-camera"></i>사진 올리기</button>
@@ -1098,7 +1098,7 @@ function showCheer(a, b, c){
   $('cheer').classList.add('show'); sparkle(window.innerWidth/2, 120, 36);
   clearTimeout(cheerT); cheerT = setTimeout(() => $('cheer').classList.remove('show'), 5200);
 }
-function photoCheer(p){ showCheer('🎄 DREAM TREE', `${p.seq}번째 사진 당첨!`, p.author || p.caption || ''); }
+function photoCheer(p){ if (!state.isAdmin) return; showCheer('🎄 DREAM TREE', `${p.seq}번째 사진 당첨!`, p.author || p.caption || ''); }
 
 function sparkle(x, y, n=40){
   for (let i=0;i<n;i++){
@@ -1247,28 +1247,34 @@ function showTab(t){
  * ===================================================================== */
 const rot = id => ((Number(String(id).slice(-3)) % 7) - 3) * 0.55;
 function ornHTML(p, small){
-  const w = isPhotoWin(p);
+  const a = state.isAdmin;
+  const w = isPhotoWin(p) && (a || isMine(p));
   const tags = [w ? `<span class="tag win"><i class="fa-solid fa-gift"></i> ${p.claimed ? '상품 수령' : '당첨!'}</span>` : '', !p.approved ? '<span class="tag">승인 대기</span>' : '', isMine(p) ? '<span class="tag mine">내 사진</span>' : ''].join('');
-  return `<button class="orn ${w ? 'win' : ''}" style="--rot:${rot(p.id)}deg" onclick="openPhoto(${p.id})" aria-label="${p.seq ? p.seq + '번째 사진' : '드림 트리 사진'}${w ? ', 당첨' : ''}">
+  return `<button class="orn ${w ? 'win' : ''}" style="--rot:${rot(p.id)}deg" onclick="openPhoto(${p.id})" aria-label="${a && p.seq ? p.seq + '번째 사진' : '드림 트리 사진'}${w ? ', 당첨' : ''}">
     ${tags ? `<span class="tags">${tags}</span>` : ''}
-    ${p.seq ? `<span class="num ${w ? 'win' : ''}">${p.seq}번째</span>` : ''}
+    ${a && p.seq ? `<span class="num ${w ? 'win' : ''}">${p.seq}번째</span>` : ''}
     <img loading="lazy" src="${esc(store.url(p.thumb_path))}" alt="${esc(p.caption || '드림 트리 사진')}">
     ${p.caption && !small ? `<div class="cap">${esc(p.caption)}</div>` : ''}
     ${!small ? `<div class="meta"><span>${esc(p.author || '')}</span><span>${fmtWhen(p.created_at)}</span></div>` : ''}
   </button>`;
 }
 function renderTreeStats(){
+  const a = state.isAdmin;
+  $('tree-stats').classList.toggle('hidden', !a);
+  $('hero-rule').innerHTML = a
+    ? `올린 순서대로 번호가 붙고, <b style="color:var(--gold)">${photoIv()}번째</b> 사진마다 상품을 드려요. <span style="color:var(--muted)">(번호는 관리자에게만 보여요)</span>`
+    : `사진을 올리다 보면 <b style="color:var(--gold)">깜짝 당첨!</b> 당첨되면 화면에 바로 알려 드려요.`;
+  if (!a) return;
   const iv = photoIv();
   const c = Math.max(state.settings.photo_counter || 0, ...state.photos.map(p => p.seq || 0));
   const next = (Math.floor(c / iv) + 1) * iv;
-  $('photo-rule').textContent = `${iv}번째`;
   $('tree-stats').innerHTML =
     `<span class="pill"><i class="fa-solid fa-images" style="color:var(--gold)"></i>현재 <b style="color:var(--gold)">${c}</b>번째 사진까지</span>` +
     `<span class="pill gold"><i class="fa-solid fa-gift"></i>다음 당첨: ${next}번째 사진 · ${next - c}장 남음</span>`;
 }
 function renderWinners(){
   const map = new Map();
-  [...state.photoWinners, ...state.photos].forEach(p => { if (isPhotoWin(p) && (p.approved || state.isAdmin || isMine(p))) map.set(p.id, p); });
+  if (state.isAdmin) [...state.photoWinners, ...state.photos].forEach(p => { if (isPhotoWin(p)) map.set(p.id, p); });
   const list = [...map.values()].sort((a,b) => a.seq - b.seq);
   $('photo-winners').classList.toggle('hidden', !list.length);
   $('win-chips').innerHTML = list.map(p => `<button class="win-chip" onclick="openPhoto(${p.id})">
@@ -1282,6 +1288,7 @@ function renderGallery(){
   const pending = state.photos.filter(p => !p.approved && (state.isAdmin || isMine(p)));
   $('pending-title').textContent = state.isAdmin ? '승인 대기 중인 사진' : '선생님 확인을 기다리는 내 사진';
   $('photo-count').textContent = state.photoTotal;
+  $('photo-count').classList.toggle('hidden', !state.isAdmin);
   $('gallery').innerHTML = approved.map(p => ornHTML(p)).join('');
   $('gal-empty').classList.toggle('hidden', approved.length > 0);
   $('pending-panel').classList.toggle('hidden', !pending.length);
@@ -1299,8 +1306,8 @@ function openPhoto(id){
   $('lb-cap').textContent = p.caption || '';
   $('lb-cap').style.display = p.caption ? '' : 'none';
   $('lb-author').textContent = p.author ? `— ${p.author}` : '';
-  $('lb-when').textContent = (p.seq ? `${p.seq}번째 사진 · ` : '') + fmtWhen(p.created_at);
-  const w = isPhotoWin(p);
+  $('lb-when').textContent = (state.isAdmin && p.seq ? `${p.seq}번째 사진 · ` : '') + fmtWhen(p.created_at);
+  const w = isPhotoWin(p) && (state.isAdmin || isMine(p));
   $('lb-win').classList.toggle('hidden', !w);
   if (w) $('lb-win-t').textContent = `${p.seq}번째 사진 당첨! ` + (p.claimed ? '상품 수령 완료' : (isMine(p) ? '이 화면을 선생님께 보여 주고 상품을 받으세요.' : '상품 미수령'));
   $('lb-claim').classList.toggle('hidden', !w);
@@ -1390,7 +1397,7 @@ async function doUpload(){
     const r = await store.uploadPhoto({ full, thumb, caption: $('u-cap').value.trim().slice(0,80), author: $('u-author').value.trim().slice(0,20) }, prog);
     lastUpload = Date.now(); localStorage.setItem('party_author', $('u-author').value.trim());
     closeModal('m-upload');
-    const no = r.seq ? `${r.seq}번째 ` : '';
+    const no = state.isAdmin && r.seq ? `${r.seq}번째 ` : '';
     if (r.seq && isPhotoWin({ seq: r.seq })){
       lastWinPhotoId = r.id; $('pw-num').textContent = r.seq; $('pw-num2').textContent = r.seq;
       openModal('m-pwin'); chime('win'); sparkle(window.innerWidth/2, window.innerHeight/2 - 120, 60);
